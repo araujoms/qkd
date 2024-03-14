@@ -7,7 +7,7 @@ function confidence_region_metropolis(d,mu,sigma,zeta,sigmastep,base)
 		zeta = zetaguess
 	end
 
-	sigmainv = inv(sigma);
+	rootinvsigma = sqrtm(inv(sigma));
 
 function sample = metropolis(current)
 
@@ -17,9 +17,9 @@ function sample = metropolis(current)
 	elseif mineig(d,proposal,base) < 0
 		sample = current;
 	else
-		density_proposal = exp(-(proposal-mu)'*sigmainv*(proposal-mu)/2);
-		density_current = exp(-(current-mu)'*sigmainv*(current-mu)/2);
-		alpha = density_proposal/density_current;
+        exponent_proposal = norm(rootinvsigma*(proposal-mu))^2/2;
+        exponent_current = norm(rootinvsigma*(current-mu))^2/2;
+        alpha = exp(-(exponent_proposal-exponent_current));
 		u = rand();
 		if u <= alpha
 			sample = proposal;
@@ -30,7 +30,7 @@ function sample = metropolis(current)
 	end
 end
 
-	rho0 = initial_state(d,mu,sigma,base);
+	rho0 = initial_state(d,mu,rootinvsigma,base);
 	v = 0.999;
 	rho0 = v*rho0 + (1-v)*eye(d^2)/d^2;
 	current = real(base*rho0(:));
@@ -49,10 +49,10 @@ end
 	for i=1:ntests
 		current = metropolis(current);
 	%	muaverage = muaverage + current;
-		if (current-mu)'*sigmainv*(current-mu) <= zeta^2
+		if norm(rootinvsigma*(current-mu)) <= zeta
 			ninterval = ninterval + 1;
 		end
-		for i=1:nstep
+		for j=1:nstep
 			current = metropolis(current);
 		end
 	end 
@@ -64,19 +64,19 @@ end
 end
 
 
-function rho = initial_state(d,mu,sigma,base)
+function rho = initial_state(d,mu,rootinvsigma,base)
 
 	yalmip('clear');
 
 	rho = sdpvar(d^2,d^2,'hermitian','complex');
-	delta = sdpvar;
+	zeta = sdpvar;
 
-	v = (base*rho(:) - mu);
+	f = base*rho(:) - mu;
 
-	constraints = [rho >= 0, trace(rho) == 1, [delta v'; v sigma] >= 0];
+	constraints = [rho >= 0, trace(rho) == 1, norm(rootinvsigma*f) <= zeta];
 
 	ops = sdpsettings(sdpsettings,'verbose',0,'solver','sedumi','cachesolvers',1);
-	optimize(constraints,delta,ops);
+	optimize(constraints,zeta,ops);
 	rho = value(rho);
 
 end 

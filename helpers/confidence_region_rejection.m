@@ -11,19 +11,19 @@ function confidence_region_rejection(d,mu,sigma,zeta,base)
 	nvalid = 0;
 	ninterval = 0;
 	sigmachol = chol(sigma,'lower');
-	sigmainv = inv(sigma);
+	rootinvsigma = sqrtm(inv(sigma));
 
 	for i=1:ntests
 		sample = mu + sigmachol*randn(npars,1);
 		if min(sample) >= 0
 			if mineig(d,sample,base) >= 0
 				nvalid = nvalid + 1;
-				if (sample-mu)'*sigmainv*(sample-mu) <= zeta^2
+				if norm(rootinvsigma*(sample-mu)) <= zeta
 					ninterval = ninterval + 1;
 				end
 			end
 		end
-	end 
+	end
 
 	p_valid = nvalid/ntests
 	confidence = ninterval/nvalid
@@ -42,4 +42,4 @@ function [lambda rho] = mineig(d,mu,base)
 	optimize(constraints,-lambda,ops);
 	lambda = value(lambda);
 
-end 
+end

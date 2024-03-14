@@ -42,6 +42,7 @@ function K = mehul_experiment_restricted()
 		sf_exp = f_exp(s:e);
 		sigma(s:e,s:e) = (-sf_exp*sf_exp' + diag(sf_exp) )/ndirty_counts(k);
 	end
+	rootinvsigma = sqrtm(inv(sigma));
 
 	alpha = 0.05;
 	npars = length(f_exp);
@@ -52,11 +53,11 @@ function K = mehul_experiment_restricted()
 	%sigmastep = 0.0002; %with simulated data
 	%confidence_region_metropolis(d,f_exp,sigma,zeta,sigmastep,base)
 
-	K = hae_mub_restricted(f_exp,sigma,zeta,d,8) - conditional_entropy(p(:,:,1));
+	K = hae_mub_restricted(f_exp,rootinvsigma,zeta,d,8) - conditional_entropy(p(:,:,1));
 
 end
 
-function objective = hae_mub_restricted(f_exp,sigma,zeta,d,m)
+function objective = hae_mub_restricted(f_exp,rootinvsigma,zeta,d,m)
 
 	[w,t] = gauss_radau(m);
 
@@ -80,7 +81,7 @@ function objective = hae_mub_restricted(f_exp,sigma,zeta,d,m)
 		end
 	end
 
-	constraints = [trace(rho) == 1, [zeta^2 f'; f sigma] >= 0];
+	constraints = [trace(rho) == 1, norm(rootinvsigma*f) <= zeta];
 	for i=1:d
 		for j=1:m
 			constraints = [constraints, [rho, z(:,:,i,j); z(:,:,i,j)', zdz(:,:,i,j)] >= 0, [rho, z(:,:,i,j)'; z(:,:,i,j), zzd(:,:,i,j)] >= 0];
